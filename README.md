@@ -60,7 +60,7 @@ All operational settings are grouped at the top of `app.js` in `CONFIG`. Adjust 
 
 Saved chats, pin state, modes, settings, and a text draft are stored in browser `localStorage` under the `slm_1_0_` prefix. Temporary chats do not use that storage. API keys are omitted unless **Remember key in localStorage** is enabled. If storage fills up, saved image previews are dropped first while text and attachment metadata remain. Use **Export all chats (JSON)** to save a local archive or **Clear local data** to remove browser data.
 
-PDF files are parsed in the browser with PDF.js. Image attachments are sent as base64 image parts to the selected local protocol. The Markdown renderer escapes raw HTML; the optional HTML code preview is isolated in a sandboxed iframe with scripts disabled.
+PDF files are parsed in the browser with PDF.js. Image attachments are sent as base64 image parts to the selected local protocol. The Markdown renderer escapes raw HTML; HTML code blocks open in a sandboxed side preview with scripts disabled. Drag the preview's left edge (or focus it and use the arrow keys, Home/End) to resize it, and use the expand button in its header to fill the workspace (Escape exits).
 
 The inline Hugeicons are from the free Stroke Rounded set and are embedded locally as SVG paths, so the controls do not need an icon CDN.
 

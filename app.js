@@ -31,9 +31,9 @@ const MODEL_CATALOG = Object.freeze([
   },
   {
     id: "ternary-bonsai-8b", label: "Ternary Bonsai 8B", company: "Prism ML", companyRank: 3, releaseRank: 1, params: 8,
-    ollamaTag: "hf.co/prism-ml/Ternary-Bonsai-8B-gguf:Ternary-Bonsai-8B-Q2_0.gguf", localPrefixes: ["hf.co/prism-ml/ternary-bonsai-8b-gguf"], size: "2.18 GB", source: "https://huggingface.co/prism-ml/Ternary-Bonsai-8B-gguf",
+    ollamaTag: "hf.co/prism-ml/Ternary-Bonsai-8B-gguf:Ternary-Bonsai-8B-Q2_0_g64.gguf", localPrefixes: ["hf.co/prism-ml/ternary-bonsai-8b-gguf:ternary-bonsai-8b-q2_0_g64.gguf"], size: "2.31 GB", source: "https://huggingface.co/prism-ml/Ternary-Bonsai-8B-gguf",
     logo: "https://cdn-avatars.huggingface.co/v1/production/uploads/6920b71747acb07530915d41/mEaEo0tgAYZn-NB6S-nuP.png",
-    description: "An 8B text model compressed to ternary Q2_0 weights for a smaller local footprint.", tags: ["Reasoning", "Efficient", "Ternary"],
+    description: "An 8B text model compressed to ternary Q2_0 (g64) weights for a smaller local footprint.", tags: ["Reasoning", "Efficient", "Ternary"],
   },
   {
     id: "qwen35-2b", label: "Qwen 3.5 2B", company: "Qwen", companyRank: 4, releaseRank: 3, params: 2,
@@ -82,12 +82,13 @@ const CONFIG = {
   stream: true,
   temperature: 0.7,
   topP: 0.95,
-  requestTimeoutMs: 60000,
+  requestTimeoutMs: 120000,
   storage: {
     prefix: "slm_1_0_",
     chatsKey: "chats_v1",
     settingsKey: "settings_v1",
     draftKey: "draft_v1",
+    artifactWidthKey: "artifact_width_v1",
     maxPersistedChats: 100,
   },
   ui: {
@@ -153,15 +154,19 @@ const Store = (() => {
   };
   const write = (name, value) => localStorage.setItem(key(name), JSON.stringify(value));
   const loadedSettings = read(CONFIG.storage.settingsKey, {});
+  const DEPRECATED_TAGS = {
+    "hf.co/prism-ml/ternary-bonsai-8b-gguf:ternary-bonsai-8b-q2_0.gguf": "hf.co/prism-ml/Ternary-Bonsai-8B-gguf:Ternary-Bonsai-8B-Q2_0_g64.gguf",
+  };
+  const migrateTag = (tag) => DEPRECATED_TAGS[String(tag || "").trim().toLowerCase()] || tag;
   const selectedModel = CONFIG.models.find((model) => model.id === loadedSettings.modelId) || CONFIG.models[0];
   CONFIG.modelName = selectedModel.label;
   const settings = {
     modelId: selectedModel.id,
     protocol: loadedSettings.protocol || CONFIG.backend.protocol,
     ollamaBaseUrl: loadedSettings.ollamaBaseUrl || CONFIG.backend.ollamaBaseUrl,
-    ollamaModelTag: loadedSettings.ollamaModelTag || selectedModel.ollamaTag,
+    ollamaModelTag: migrateTag(loadedSettings.ollamaModelTag) || selectedModel.ollamaTag,
     apiBaseUrl: loadedSettings.apiBaseUrl || CONFIG.backend.apiBaseUrl,
-    apiModelTag: loadedSettings.apiModelTag || selectedModel.apiTag,
+    apiModelTag: migrateTag(loadedSettings.apiModelTag) || selectedModel.apiTag,
     apiKey: typeof loadedSettings.apiKey === "string" ? loadedSettings.apiKey : CONFIG.backend.apiKey,
     persistApiKey: loadedSettings.persistApiKey === true,
     temperature: Number.isFinite(Number(loadedSettings.temperature)) ? Number(loadedSettings.temperature) : CONFIG.temperature,
@@ -177,6 +182,7 @@ const Store = (() => {
   CONFIG.topP = settings.topP;
 
   const chats = read(CONFIG.storage.chatsKey, []);
+  const savedArtifactWidth = read(CONFIG.storage.artifactWidthKey, null);
   return {
     state: {
       chats: Array.isArray(chats) ? chats.filter((chat) => chat && Array.isArray(chat.messages)) : [],
@@ -192,6 +198,11 @@ const Store = (() => {
       editTargetId: null,
       lastCreatedCodeId: 0,
       codeBlocks: new Map(),
+      artifactOpen: false,
+      artifactCodeId: null,
+      artifactHtml: "",
+      artifactWidth: Number.isFinite(savedArtifactWidth) && savedArtifactWidth > 0 ? savedArtifactWidth : null,
+      artifactExpanded: false,
       previewAttachment: null,
       toasts: new Set(),
       attachmentsLoading: false,
@@ -241,6 +252,9 @@ const Store = (() => {
     saveDraft(text) {
       if (this.state.temporaryActive) return;
       try { write(CONFIG.storage.draftKey, { text, mode: this.state.mode }); } catch (_) { /* Draft is optional. */ }
+    },
+    saveArtifactWidth(width) {
+      try { write(CONFIG.storage.artifactWidthKey, width); } catch (_) { /* Width preference is optional. */ }
     },
     get currentChat() {
       if (this.state.temporaryActive) return this.state.temporaryChat;
@@ -494,7 +508,8 @@ const UI = (() => {
       const preview = make("button", "attachment-preview-button"); preview.type = "button";
       preview.dataset.action = attachment.type.startsWith("image/") ? "lightbox" : "preview-pdf"; preview.dataset.attachmentId = attachment.id;
       if (attachment.type.startsWith("image/")) {
-        const img = document.createElement("img"); img.alt = ""; if (attachment.dataUrl) img.src = attachment.dataUrl; preview.append(img);
+        if (attachment.dataUrl) { const img = document.createElement("img"); img.alt = ""; img.src = attachment.dataUrl; preview.append(img); }
+        else preview.append(make("span", "attachment-thumb-placeholder"));
       } else {
         const mark = make("span", "pdf-mark", "PDF"); preview.append(mark);
       }
@@ -520,6 +535,203 @@ const UI = (() => {
       root.append(button);
     }
   }
+  const ARTIFACT_MIN_WIDTH = 300;
+  const ARTIFACT_MIN_CHAT = 300;
+  const ARTIFACT_RESIZE_STEP = 24;
+  let artifactSyncTimer = null;
+  let artifactResize = null;
+  function artifactWidthBounds() {
+    const workspace = $("#main-workspace");
+    const total = workspace ? workspace.clientWidth : 0;
+    return { min: ARTIFACT_MIN_WIDTH, max: Math.max(ARTIFACT_MIN_WIDTH, Math.round(total - ARTIFACT_MIN_CHAT)) };
+  }
+  function clampArtifactWidth(value) {
+    const { min, max } = artifactWidthBounds();
+    const numeric = Number(value);
+    const fallback = Math.round($("#artifact-pane").getBoundingClientRect().width) || Math.round((min + max) / 2);
+    return Math.round(Math.min(max, Math.max(min, Number.isFinite(numeric) ? numeric : fallback)));
+  }
+  function updateArtifactResizerAria() {
+    const pane = $("#artifact-pane");
+    const resizer = $("#artifact-resizer");
+    if (!pane || !resizer) return;
+    const { min, max } = artifactWidthBounds();
+    const measured = Math.round(pane.getBoundingClientRect().width);
+    const width = measured > 0 ? Math.min(max, Math.max(min, measured)) : state.artifactWidth != null ? clampArtifactWidth(state.artifactWidth) : min;
+    resizer.setAttribute("aria-valuemin", String(min));
+    resizer.setAttribute("aria-valuemax", String(max));
+    resizer.setAttribute("aria-valuenow", String(width));
+    resizer.setAttribute("aria-valuetext", `${width} pixels wide`);
+  }
+  function applyArtifactWidth(value, options = {}) {
+    const width = clampArtifactWidth(value);
+    $("#main-workspace").style.setProperty("--artifact-width", `${width}px`);
+    if (options.remember) state.artifactWidth = width;
+    if (options.persist) Store.saveArtifactWidth(width);
+    updateArtifactResizerAria();
+    return width;
+  }
+  function syncArtifactWidth() {
+    if (!state.artifactOpen || state.artifactExpanded || window.innerWidth <= 900) return;
+    if (state.artifactWidth != null) applyArtifactWidth(state.artifactWidth);
+    else updateArtifactResizerAria();
+  }
+  function stopArtifactResize() {
+    if (!artifactResize) return;
+    const id = artifactResize.pointerId;
+    artifactResize = null;
+    const resizer = $("#artifact-resizer");
+    $("#main-workspace").classList.remove("artifact-resizing");
+    try { if (resizer && resizer.hasPointerCapture(id)) resizer.releasePointerCapture(id); } catch (_) { /* Ignore capture cleanup failures. */ }
+  }
+  function syncArtifactExpandButton() {
+    const button = $("#artifact-expand");
+    if (!button) return;
+    const expanded = Boolean(state.artifactOpen && state.artifactExpanded);
+    button.setAttribute("aria-pressed", String(expanded));
+    const label = expanded ? "Exit full screen preview" : "Full screen preview";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    const use = button.querySelector("use");
+    if (use) use.setAttribute("href", expanded ? "#hugeicon-shrink" : "#hugeicon-expand");
+  }
+  function setArtifactExpanded(expanded) {
+    const next = Boolean(expanded);
+    if (next && !state.artifactOpen) return;
+    if (state.artifactExpanded === next) { syncArtifactExpandButton(); return; }
+    if (next) stopArtifactResize();
+    state.artifactExpanded = next;
+    $("#main-workspace").classList.toggle("artifact-expanded", next);
+    syncArtifactExpandButton();
+    if (next) return;
+    syncArtifactWidth();
+    const button = $("#artifact-expand");
+    if (button && button.offsetParent !== null) button.focus({ preventScroll: true });
+  }
+  function toggleArtifactExpand() {
+    if (!state.artifactOpen) return;
+    setArtifactExpanded(!state.artifactExpanded);
+  }
+  function initArtifactResize() {
+    const resizer = $("#artifact-resizer");
+    const workspace = $("#main-workspace");
+    if (!resizer || !workspace) return;
+    const canResize = () => state.artifactOpen && !state.artifactExpanded && window.innerWidth > 900;
+    const commit = () => {
+      const pane = $("#artifact-pane");
+      if (!pane) return;
+      applyArtifactWidth(Math.round(pane.getBoundingClientRect().width), { remember: true, persist: true });
+    };
+    const endDrag = (event) => {
+      if (!artifactResize) return;
+      if (event && event.pointerId !== undefined && event.pointerId !== artifactResize.pointerId) return;
+      stopArtifactResize();
+      if (!state.artifactOpen || state.artifactExpanded) return;
+      commit();
+    };
+    resizer.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || !canResize()) return;
+      event.preventDefault();
+      artifactResize = { pointerId: event.pointerId, startX: event.clientX, startWidth: $("#artifact-pane").getBoundingClientRect().width };
+      workspace.classList.add("artifact-resizing");
+      try { resizer.setPointerCapture(event.pointerId); } catch (_) { /* Capture is optional. */ }
+      resizer.focus({ preventScroll: true });
+    });
+    resizer.addEventListener("pointermove", (event) => {
+      if (!artifactResize || event.pointerId !== artifactResize.pointerId) return;
+      applyArtifactWidth(artifactResize.startWidth + (artifactResize.startX - event.clientX));
+    });
+    resizer.addEventListener("pointerup", endDrag);
+    resizer.addEventListener("pointercancel", endDrag);
+    resizer.addEventListener("lostpointercapture", endDrag);
+    resizer.addEventListener("keydown", (event) => {
+      if (!canResize()) return;
+      const current = Math.round($("#artifact-pane").getBoundingClientRect().width);
+      const step = event.shiftKey ? 64 : ARTIFACT_RESIZE_STEP;
+      const { min, max } = artifactWidthBounds();
+      let next = null;
+      if (event.key === "ArrowLeft") next = current + step;
+      else if (event.key === "ArrowRight") next = current - step;
+      else if (event.key === "Home") next = min;
+      else if (event.key === "End") next = max;
+      if (next === null) return;
+      event.preventDefault();
+      applyArtifactWidth(next, { remember: true, persist: true });
+    });
+    window.addEventListener("resize", syncArtifactWidth);
+    if (typeof ResizeObserver === "function") new ResizeObserver(syncArtifactWidth).observe(workspace);
+  }
+  function artifactTitleFor(html, fallback) {
+    const match = String(html || "").match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = match ? match[1].replace(/\s+/g, " ").trim() : "";
+    if (!title) return fallback;
+    return title.length > 58 ? `${title.slice(0, 55)}...` : title;
+  }
+  function syncArtifactButtons() {
+    $$("[data-action='preview-html']").forEach((button) => {
+      const active = state.artifactOpen && button.dataset.codeId === state.artifactCodeId;
+      button.setAttribute("aria-pressed", String(active));
+      button.textContent = active ? "Hide preview" : "Preview HTML";
+    });
+  }
+  function renderArtifact() {
+    const code = state.codeBlocks.get(state.artifactCodeId);
+    if (!code) return false;
+    const frame = $("#artifact-frame");
+    state.artifactHtml = code.text;
+    const title = artifactTitleFor(code.text, code.language === "html" ? "index.html" : "HTML preview");
+    $("#artifact-title").textContent = title;
+    frame.title = `HTML preview: ${title} (scripts disabled)`;
+    frame.srcdoc = code.text;
+    return true;
+  }
+  function openArtifact(codeId) {
+    const id = String(codeId);
+    if (!state.codeBlocks.has(id)) return;
+    state.artifactOpen = true; state.artifactCodeId = id;
+    const workspace = $("#main-workspace");
+    workspace.classList.add("artifact-open");
+    $("#artifact-pane").classList.remove("hidden");
+    if (!state.artifactExpanded && state.artifactWidth != null && window.innerWidth > 900) applyArtifactWidth(state.artifactWidth);
+    renderArtifact();
+    syncArtifactButtons();
+    syncArtifactExpandButton();
+    updateArtifactResizerAria();
+  }
+  function closeArtifact() {
+    if (artifactSyncTimer !== null) { clearTimeout(artifactSyncTimer); artifactSyncTimer = null; }
+    stopArtifactResize();
+    const wasOpen = state.artifactOpen || state.artifactCodeId !== null;
+    state.artifactOpen = false; state.artifactCodeId = null; state.artifactHtml = "";
+    const frame = $("#artifact-frame");
+    if (frame) frame.srcdoc = "";
+    state.artifactExpanded = false;
+    $("#main-workspace").classList.remove("artifact-open", "artifact-expanded");
+    $("#artifact-pane").classList.add("hidden");
+    syncArtifactExpandButton();
+    if (wasOpen) syncArtifactButtons();
+  }
+  function toggleArtifact(codeId) {
+    const id = String(codeId);
+    if (state.artifactOpen && state.artifactCodeId === id) { closeArtifact(); return; }
+    openArtifact(id);
+  }
+  function reloadArtifact() {
+    if (!state.artifactOpen) return;
+    const frame = $("#artifact-frame");
+    if (frame) frame.srcdoc = state.artifactHtml;
+  }
+  function scheduleArtifactSync() {
+    if (!state.artifactOpen) return;
+    if (artifactSyncTimer !== null) clearTimeout(artifactSyncTimer);
+    artifactSyncTimer = window.setTimeout(() => {
+      artifactSyncTimer = null;
+      if (!state.artifactOpen) return;
+      const code = state.codeBlocks.get(state.artifactCodeId);
+      if (!code) { closeArtifact(); return; }
+      if (code.text !== state.artifactHtml) renderArtifact();
+    }, 120);
+  }
   function renderMessages() {
     const chat = Store.currentChat;
     const root = $("#message-list"); root.replaceChildren();
@@ -531,7 +743,7 @@ const UI = (() => {
     $("#starter-prompts").classList.toggle("hidden", state.temporaryActive);
     $("#temporary-notice").classList.toggle("hidden", !state.temporaryActive);
     state.lastCreatedCodeId = 0; state.codeBlocks = new Map();
-    if (!chat) { $("#jump-bottom").classList.add("hidden"); return; }
+    if (!chat) { closeArtifact(); $("#jump-bottom").classList.add("hidden"); return; }
     chat.messages.forEach((message, index) => {
       const article = make("article", `message ${message.role}${message.streaming ? " streaming" : ""}`); article.dataset.messageId = message.id;
       const assistantModel = message.modelName || CONFIG.modelName;
@@ -562,6 +774,8 @@ const UI = (() => {
       }
       root.append(article);
     });
+    syncArtifactButtons();
+    scheduleArtifactSync();
     if (state.autoScroll) scrollToBottom(false);
     $("#jump-bottom").classList.toggle("hidden", state.autoScroll || !chat.messages.length);
   }
@@ -622,7 +836,7 @@ const UI = (() => {
     });
     $("#preview-dialog").showModal();
   }
-  return { greeting, initStarters, render, renderSidebar, renderMessages, renderAttachments, renderWorkspace, scrollToBottom, saveRename, showPreview, showLibrary };
+  return { greeting, initStarters, render, renderSidebar, renderMessages, renderAttachments, renderWorkspace, scrollToBottom, saveRename, showPreview, showLibrary, toggleArtifact, closeArtifact, reloadArtifact, setArtifactExpanded, toggleArtifactExpand, initArtifactResize };
 })();
 
 /* Ollama model catalog: pulls stream progress directly from the local Ollama API. */
@@ -967,20 +1181,26 @@ const Attachments = (() => {
       accepted.push({ file, kind });
     }
     if (!accepted.length) return;
-    state.pendingImports += accepted.length; state.attachmentsLoading = true; updateComposerAction();
-    for (const { file, kind } of accepted) {
-      const extMime = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
-      const inferredMime = Object.entries(extMime).find(([suffix]) => file.name.toLowerCase().endsWith(suffix))?.[1] || "image/png";
-      const attachment = { id: uid(), name: file.name || (kind === "pdf" ? "document.pdf" : "image"), type: kind === "pdf" ? "application/pdf" : (file.type || inferredMime), size: file.size, dataUrl: "", text: "", pages: 0, dimensions: "", parseState: kind === "pdf" ? "queued" : "done", parseError: "", addedAt: Date.now() };
-      state.attachments.push(attachment); UI.renderAttachments($("#attachment-tray"), state.attachments, true);
-      try {
-        if (kind === "image") { attachment.dataUrl = await readDataUrl(file); attachment.dimensions = await imageDimensions(file); }
-        else await extractPdf(file, attachment);
-      } catch (error) { state.attachments = state.attachments.filter((item) => item.id !== attachment.id); toast(error.message || "Could not import file.", true); }
-      finally {
-        state.pendingImports = Math.max(0, state.pendingImports - 1); state.attachmentsLoading = state.pendingImports > 0; updateComposerAction();
+    const extMime = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
+    let remaining = accepted.length;
+    state.pendingImports += remaining; state.attachmentsLoading = true; updateComposerAction();
+    try {
+      for (const { file, kind } of accepted) {
+        const safeName = (file.name || "").toLowerCase();
+        const inferredMime = Object.entries(extMime).find(([suffix]) => safeName.endsWith(suffix))?.[1] || "image/png";
+        const attachment = { id: uid(), name: file.name || (kind === "pdf" ? "document.pdf" : "image"), type: kind === "pdf" ? "application/pdf" : (file.type || inferredMime), size: file.size, dataUrl: "", text: "", pages: 0, dimensions: "", parseState: kind === "pdf" ? "queued" : "done", parseError: "", addedAt: Date.now() };
+        state.attachments.push(attachment); UI.renderAttachments($("#attachment-tray"), state.attachments, true);
+        try {
+          if (kind === "image") { attachment.dataUrl = await readDataUrl(file); attachment.dimensions = await imageDimensions(file); }
+          else await extractPdf(file, attachment);
+        } catch (error) { state.attachments = state.attachments.filter((item) => item.id !== attachment.id); toast(error.message || "Could not import file.", true); }
+        finally {
+          remaining -= 1; state.pendingImports = Math.max(0, state.pendingImports - 1); state.attachmentsLoading = state.pendingImports > 0; updateComposerAction();
+        }
+        UI.renderAttachments($("#attachment-tray"), state.attachments, true); Chat.persistDraft();
       }
-      UI.renderAttachments($("#attachment-tray"), state.attachments, true); persistDraft();
+    } finally {
+      if (remaining > 0) { state.pendingImports = Math.max(0, state.pendingImports - remaining); state.attachmentsLoading = state.pendingImports > 0; updateComposerAction(); }
     }
   }
   function remove(attachmentId) { state.attachments = state.attachments.filter((file) => file.id !== attachmentId); UI.renderAttachments($("#attachment-tray"), state.attachments, true); }
@@ -1069,30 +1289,32 @@ const Backend = (() => {
     };
   }
   async function readError(response) { try { const data = await response.json(); return data.error?.message || data.error || data.message || `HTTP ${response.status}`; } catch (_) { return `HTTP ${response.status}`; } }
-  async function* readOllama(response) {
-    if (!response.body?.getReader) { const data = await response.json(); const text = data.message?.content || data.response || ""; if (text) yield text; return; }
+  async function* readOllama(response, onActivity) {
+    if (!response.body?.getReader) { const data = await response.json(); onActivity?.(); const text = data.message?.content || data.response || ""; if (text) yield text; return; }
     const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = "";
     try {
       while (true) {
-        const { value, done } = await reader.read(); buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        const { value, done } = await reader.read(); if (value?.byteLength) onActivity?.();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
         const lines = buffer.split(/\r?\n/); buffer = lines.pop() || "";
-        for (const line of lines) { if (!line.trim()) continue; const data = JSON.parse(line); if (data.error) throw new Error(data.error); const token = data.message?.content || data.response || ""; if (token) yield token; if (data.done) return; }
+        for (const line of lines) { if (!line.trim()) continue; const data = JSON.parse(line); if (data.error) { const err = new Error(data.error); err.isServerError = true; throw err; } onActivity?.(data); const token = data.message?.content || data.response || ""; if (token) yield token; if (data.done) return; }
         if (done) break;
       }
-      if (buffer.trim()) { const data = JSON.parse(buffer); const token = data.message?.content || data.response || ""; if (token) yield token; }
+      if (buffer.trim()) { const data = JSON.parse(buffer); if (data.error) { const err = new Error(data.error); err.isServerError = true; throw err; } onActivity?.(data); const token = data.message?.content || data.response || ""; if (token) yield token; }
     } finally { reader.releaseLock(); }
   }
-  async function* readOpenAI(response) {
-    if (!response.body?.getReader) { const data = await response.json(); const text = data.choices?.[0]?.message?.content || ""; if (text) yield text; return; }
+  async function* readOpenAI(response, onActivity) {
+    if (!response.body?.getReader) { const data = await response.json(); onActivity?.(); const text = data.choices?.[0]?.message?.content || ""; if (text) yield text; return; }
     const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = "";
     try {
       while (true) {
-        const { value, done } = await reader.read(); buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        const { value, done } = await reader.read(); if (value?.byteLength) onActivity?.();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
         const events = buffer.split(/\r?\n\r?\n/); buffer = events.pop() || "";
         for (const event of events) for (const line of event.split(/\r?\n/)) {
           if (!line.startsWith("data:")) continue;
           const payload = line.slice(5).trim(); if (payload === "[DONE]") return;
-          const data = JSON.parse(payload); const token = data.choices?.[0]?.delta?.content;
+          const data = JSON.parse(payload); onActivity?.(data); const token = data.choices?.[0]?.delta?.content;
           if (typeof token === "string" && token) yield token;
         }
         if (done) break;
@@ -1100,16 +1322,17 @@ const Backend = (() => {
       if (buffer.trim()) for (const line of buffer.split(/\r?\n/)) {
         if (!line.startsWith("data:")) continue;
         const payload = line.slice(5).trim(); if (payload === "[DONE]") return;
-        const data = JSON.parse(payload); const token = data.choices?.[0]?.delta?.content;
+        const data = JSON.parse(payload); onActivity?.(data); const token = data.choices?.[0]?.delta?.content;
         if (typeof token === "string" && token) yield token;
       }
     } finally { reader.releaseLock(); }
   }
-  async function* stream(chat, signal) {
+  async function* stream(chat, signal, onActivity) {
     const req = request(chat);
     const response = await fetch(req.url, { method: "POST", headers: req.headers, body: req.body, signal });
-    if (!response.ok) throw new Error(await readError(response));
-    yield* (req.protocol === "ollama" ? readOllama(response) : readOpenAI(response));
+    if (!response.ok) { const err = new Error(await readError(response)); err.isServerError = true; err.status = response.status; throw err; }
+    onActivity?.();
+    yield* (req.protocol === "ollama" ? readOllama(response, onActivity) : readOpenAI(response, onActivity));
   }
   async function testConnection(signal) {
     const ollama = CONFIG.backend.protocol === "ollama";
@@ -1173,11 +1396,11 @@ const Chat = (() => {
     workspace.classList.remove("temporary-chat-leaving");
     workspace.classList.add("temporary-returning");
     window.setTimeout(() => workspace.classList.remove("temporary-returning"), 320);
-    UI.render(); closeMobileSidebar(); if (state.view === "chat") input.focus();
+    UI.closeArtifact(); UI.render(); closeMobileSidebar(); if (state.view === "chat") input.focus();
   }
   function openNewChat() {
     if (state.busy) return toast("Stop the current response before starting a new chat.", true);
-    cancelTemporaryExit();
+    cancelTemporaryExit(); UI.closeArtifact();
     state.temporaryActive = false; state.temporaryChat = null; state.temporaryReturn = null; state.view = "chat";
     state.currentChatId = null; state.attachments = []; state.editTargetId = null; state.mode = "chat";
     $("#message-input").value = ""; resizeComposer(); UI.render(); setMode("chat"); persistDraft(); closeMobileSidebar(); $("#message-input").focus();
@@ -1185,7 +1408,7 @@ const Chat = (() => {
   function openChat(chatId) {
     if (state.busy) return toast("Stop the current response before switching chats.", true);
     const chat = state.chats.find((item) => item.id === chatId); if (!chat) return;
-    cancelTemporaryExit();
+    cancelTemporaryExit(); UI.closeArtifact();
     state.temporaryActive = false; state.temporaryChat = null; state.temporaryReturn = null; state.view = "chat";
     state.currentChatId = chat.id; state.mode = chat.mode || "chat"; state.attachments = []; state.editTargetId = null;
     $("#message-input").value = ""; resizeComposer(); setMode(state.mode); UI.render(); closeMobileSidebar();
@@ -1196,6 +1419,7 @@ const Chat = (() => {
     if (state.temporaryLeaving) return;
     const input = $("#message-input");
     if (!state.temporaryActive) {
+      UI.closeArtifact();
       state.temporaryReturn = { mode: state.mode, text: input.value, attachments: [...state.attachments] };
       state.temporaryActive = true;
       state.temporaryChat = { id: uid(), title: "Temporary chat", createdAt: Date.now(), updatedAt: Date.now(), pinned: false, mode: "chat", messages: [] };
@@ -1250,14 +1474,18 @@ const Chat = (() => {
     };
     resetTimeout();
     try {
-      for await (const token of Backend.stream(chat, controller.signal)) { assistant.text += token; resetTimeout(); UI.renderMessages(); }
+      for await (const token of Backend.stream(chat, controller.signal, resetTimeout)) { assistant.text += token; resetTimeout(); UI.renderMessages(); }
     } catch (error) {
       if (error?.name !== "AbortError" && !controller.signal.aborted) {
-        const missingModel = /model.*not found|model not found/i.test(error.message || "");
+        const message = error.message || "request failed";
+        const missingModel = /model.*not found|model not found/i.test(message);
+        const ggufMismatch = /read gguf metadata|unsupported tensor|offset\+size exceeds file size/i.test(message);
         const selectedTag = CONFIG.backend.protocol === "ollama" ? CONFIG.backend.ollamaModelTag : CONFIG.backend.apiModelTag;
         if (!assistant.text && missingModel && CONFIG.backend.protocol === "ollama") assistant.text = `Ollama can't find the selected model **${selectedTag}**. Install it once by running **ollama pull ${selectedTag}** in a terminal, then try again.`;
         else if (!assistant.text && missingModel) assistant.text = `The configured endpoint can't find model **${selectedTag}**. Check the API Model Tag in Model Config & Diagnostics.`;
-        else if (!assistant.text) assistant.text = `Connection error: ${error.message || "request failed"}\n\nCheck your local endpoint and CORS settings in **Model Config & Diagnostics**.`;
+        else if (!assistant.text && ggufMismatch) assistant.text = `Model load error: ${message}\n\nThis GGUF quantization layout is not compatible with your Ollama version. For Ternary Bonsai 8B, use **hf.co/prism-ml/Ternary-Bonsai-8B-gguf:Ternary-Bonsai-8B-Q2_0_g64.gguf** instead of the legacy **Q2_0** file.`;
+        else if (!assistant.text && error.isServerError) assistant.text = `${CONFIG.backend.protocol === "ollama" ? "Ollama" : "Model server"} error: ${message}`;
+        else if (!assistant.text) assistant.text = `Connection error: ${message}\n\nCheck your local endpoint and CORS settings in **Model Config & Diagnostics**.`;
         else assistant.text += `\n\n[Stream interrupted: ${error.message || "request failed"}]`;
         toast(error.message || "The local model request failed.", true);
       } else if (timedOut && !assistant.text) {
@@ -1449,7 +1677,7 @@ document.addEventListener("click", async (event) => {
   switch (action) {
     case "new-chat": Chat.openNewChat(); break;
     case "open-chat": Chat.openChat(chatId); break;
-    case "show-models-view": state.view = "models"; UI.renderWorkspace(); ModelLibrary.render(); closeMobileSidebar(); if (!state.modelManager.loading) ModelLibrary.refresh(); break;
+    case "show-models-view": UI.closeArtifact(); state.view = "models"; UI.renderWorkspace(); ModelLibrary.render(); closeMobileSidebar(); if (!state.modelManager.loading) ModelLibrary.refresh(); break;
     case "toggle-temporary-chat": Chat.toggleTemporaryChat(); break;
     case "focus-search": $("#chat-search").focus(); if (window.innerWidth < 768) { $("#app-shell").classList.add("mobile-menu-open"); $("#mobile-scrim").classList.remove("hidden"); } break;
     case "toggle-sidebar": {
@@ -1474,7 +1702,7 @@ document.addEventListener("click", async (event) => {
     case "export-chat": exportChat(state.chats.find((item) => item.id === chatId)); break;
     case "delete-chat": {
       const chat = state.chats.find((item) => item.id === chatId); if (!chat) break;
-      if (target.dataset.confirm === "true") { state.chats = state.chats.filter((item) => item.id !== chatId); if (state.currentChatId === chatId) state.currentChatId = null; Store.saveChats(); UI.render(); }
+      if (target.dataset.confirm === "true") { state.chats = state.chats.filter((item) => item.id !== chatId); if (state.currentChatId === chatId) { state.currentChatId = null; UI.closeArtifact(); } Store.saveChats(); UI.render(); }
       else { target.replaceChildren(); target.textContent = "Sure?"; target.classList.add("is-confirming"); target.dataset.confirm = "true"; target.title = "Click again to delete"; setTimeout(() => { if (target.isConnected) { target.replaceChildren(); appendIcon(target, "delete"); target.classList.remove("is-confirming"); delete target.dataset.confirm; target.title = "Delete"; } }, 2600); }
       break;
     }
@@ -1485,7 +1713,7 @@ document.addEventListener("click", async (event) => {
     }
     case "remove-attachment": Attachments.remove(attachmentId); break;
     case "preview-pdf": UI.showPreview(Attachments.find(attachmentId)); break;
-    case "lightbox": { const file = Attachments.find(attachmentId); if (file?.dataUrl) { $("#lightbox-image").src = file.dataUrl; $("#lightbox-image").alt = file.name || "Attached image"; $("#lightbox-dialog").showModal(); } else toast("This image preview is not available in saved storage.", true); break; }
+    case "lightbox": { const file = Attachments.find(attachmentId); if (file?.dataUrl) { $("#lightbox-image").src = file.dataUrl; $("#lightbox-image").alt = file.name || "Attached image"; $("#lightbox-dialog").showModal(); } else if (file && state.pendingImports > 0) toast("Image is still loading."); else toast("This image preview is not available in saved storage.", true); break; }
     case "close-preview": $("#preview-dialog").close(); break;
     case "close-lightbox": $("#lightbox-dialog").close(); break;
     case "send": Chat.send(); break;
@@ -1499,13 +1727,10 @@ document.addEventListener("click", async (event) => {
       copyToClipboard(code, "Code copied.");
       break;
     }
-    case "preview-html": {
-      const code = state.codeBlocks.get(target.dataset.codeId)?.text || ""; const parent = target.closest(".code-block");
-      const existing = parent.querySelector("iframe");
-      if (existing) { existing.remove(); target.setAttribute("aria-pressed", "false"); target.textContent = "Preview HTML"; }
-      else { const frame = document.createElement("iframe"); frame.className = "html-preview-frame"; frame.setAttribute("sandbox", ""); frame.title = "HTML preview, scripts disabled"; frame.srcdoc = code; parent.append(frame); target.setAttribute("aria-pressed", "true"); target.textContent = "Hide preview"; }
-      break;
-    }
+    case "preview-html": UI.toggleArtifact(target.dataset.codeId); break;
+    case "close-artifact": UI.closeArtifact(); break;
+    case "reload-artifact": UI.reloadArtifact(); break;
+    case "toggle-artifact-expand": UI.toggleArtifactExpand(); break;
     case "voice-input": startVoiceInput(); break;
     case "test-connection": await testConnection(); break;
     case "save-settings": saveSettings(); break;
@@ -1548,6 +1773,7 @@ const workspace = $("#main-workspace");
 workspace.addEventListener("dragenter", Attachments.handleDragEnter); workspace.addEventListener("dragover", (event) => { if ([...(event.dataTransfer?.types || [])].includes("Files")) event.preventDefault(); });
 workspace.addEventListener("dragleave", Attachments.handleDragLeave); workspace.addEventListener("drop", Attachments.handleDrop);
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.artifactExpanded && !document.querySelector("dialog[open]")) { event.preventDefault(); UI.setArtifactExpanded(false); return; }
   if (event.key === "Escape") { $("#attach-menu").classList.add("hidden"); closeModelMenu(); closeMobileSidebar(); return; }
   if (!$("#model-menu").classList.contains("hidden") && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
     const options = $$(".model-option");
@@ -1567,7 +1793,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 /* Boot. Restore a text-only draft; attachment data remains attached to saved messages. */
-UI.greeting(); UI.initStarters(); syncModelPicker(); UI.render(); ModelLibrary.refresh();
+UI.greeting(); UI.initStarters(); UI.initArtifactResize(); syncModelPicker(); UI.render(); ModelLibrary.refresh();
 try {
   const draft = JSON.parse(localStorage.getItem(CONFIG.storage.prefix + CONFIG.storage.draftKey) || "null");
   if (draft && typeof draft.text === "string") { $("#message-input").value = draft.text; resizeComposer(); if (draft.mode) Chat.setMode(draft.mode); }

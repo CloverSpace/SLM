@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=slm-1.0.12">
+  <link rel="stylesheet" href="styles.css?v=slm-1.0.17">
   <script type="module">
     try {
       window.pdfjsLib = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs");
@@ -18,7 +18,7 @@
       window.__pdfJsUnavailable = true;
     }
   </script>
-  <script defer src="app.js?v=slm-1.0.12"></script>
+  <script defer src="app.js?v=slm-1.0.17"></script>
 </head>
 <body>
   <!-- Hugeicons free Stroke Rounded glyphs: SidebarLeft01 and Mic01. -->
@@ -64,6 +64,12 @@
     </symbol>
     <symbol id="hugeicon-cancel" viewBox="0 0 24 24">
       <path d="M18 6L6.00081 17.9992M17.9992 18L6 6.00085" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-expand" viewBox="0 0 24 24">
+      <path d="M8.00001 3.09779C8.00001 3.09779 4.03375 2.74194 3.38784 3.38785C2.74192 4.03375 3.09784 8 3.09784 8M8.00001 20.9022C8.00001 20.9022 4.03375 21.2581 3.38784 20.6122C2.74192 19.9662 3.09784 16 3.09784 16M16 3.09779C16 3.09779 19.9663 2.74194 20.6122 3.38785C21.2581 4.03375 20.9022 8 20.9022 8M16 20.9022C16 20.9022 19.9663 21.2581 20.6122 20.6122C21.2581 19.9662 20.9022 16 20.9022 16M14.0107 9.99847L20.0625 3.94678M9.99696 14.0024L3.63966 20.3807M9.99732 10.0024L3.84571 3.85889M13.9795 14.0024L20.5279 20.4983" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-shrink" viewBox="0 0 24 24">
+      <path d="M14.2297 17.9947C14.2192 17.2447 13.704 14.7612 14.2305 14.2347C14.7571 13.7083 17.2398 14.2247 17.9895 14.2355M20.9995 20.9981L14.6147 14.6146M9.76961 17.9944C9.78011 17.2445 10.2953 14.761 9.76881 14.2344C9.24228 13.708 6.75956 14.2245 6.00985 14.2352M2.99981 20.9978L9.38459 14.6144M6.00746 9.76133C6.7572 9.7709 9.24073 10.2832 9.76644 9.75585C10.2921 9.22853 9.77265 6.74581 9.76097 5.99592M9.37696 9.36743L3.00176 3.00244M17.9916 9.76133C17.2419 9.7709 14.7584 10.2832 14.2326 9.75585C13.707 9.22853 14.2264 6.74581 14.2381 5.99592M14.6221 9.36743L20.9973 3.00244" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
     <symbol id="hugeicon-attachment" viewBox="0 0 24 24">
       <path d="M5.82338 12L4.27922 10.4558C2.57359 8.75022 2.57359 5.98485 4.27922 4.27922C5.98485 2.57359 8.75022 2.57359 10.4558 4.27922L19.7208 13.5442C21.4264 15.2498 21.4264 18.0152 19.7208 19.7208C18.0152 21.4264 15.2498 21.4264 13.5442 19.7208L10.0698 16.2464C9.00379 15.1804 9.00379 13.4521 10.0698 12.386C11.1358 11.32 12.8642 11.32 13.9302 12.386L15.8604 14.3162" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -130,6 +136,7 @@
     </aside>
 
     <main id="main-workspace" class="main-workspace">
+      <div class="workspace-main">
       <button id="sidebar-reveal" class="sidebar-reveal" data-action="toggle-sidebar" aria-label="Expand sidebar" title="Open chat list"><svg class="hugeicon sidebar-symbol" viewBox="0 0 24 24"><use href="#hugeicon-sidebar-left"/></svg></button>
       <button id="temporary-chat-nav" class="temporary-chat-nav" type="button" data-action="toggle-temporary-chat" aria-label="Start temporary chat" aria-pressed="false" title="Start a chat that is not saved to history"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-incognito"/></svg></button>
       <header class="mobile-header">
@@ -148,6 +155,7 @@
         <div class="model-library-scroll"><div id="model-list" class="model-list"></div></div>
       </section>
       <div id="drop-overlay" class="drop-overlay" aria-hidden="true"><div><svg class="hugeicon drop-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-add"/></svg><strong>Drop PDFs or images</strong><small>Up to 6 files per message</small></div></div>
+      <div class="chat-region">
       <div id="chat-scroll" class="chat-scroll" tabindex="0" aria-label="Conversation">
         <section id="empty-state" class="empty-state">
           <h1 id="greeting-title">Evening notes</h1>
@@ -158,6 +166,7 @@
         <section id="message-list" class="message-list" aria-live="polite" aria-relevant="additions text"></section>
       </div>
       <button id="jump-bottom" class="jump-bottom hidden" data-action="jump-bottom"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-arrow-down"/></svg><span>bottom</span></button>
+      </div>
       <p id="temporary-notice" class="temporary-notice hidden">Temporary chat · kept only in this tab until you leave</p>
       <div class="composer-dock">
         <div id="composer" class="composer" data-composer>
@@ -194,6 +203,25 @@
         <p class="composer-hint">Enter to send <span>·</span> Shift + Enter for a new line <span>·</span> Local by default</p>
       </div>
       <input id="file-input" type="file" hidden multiple>
+      </div>
+      <aside id="artifact-pane" class="artifact-pane hidden" aria-label="HTML preview">
+        <div class="artifact-resizer" id="artifact-resizer" role="separator" aria-orientation="vertical" aria-label="Resize HTML preview" aria-valuemin="300" aria-valuemax="900" aria-valuenow="496" tabindex="0" title="Drag to resize"></div>
+        <header class="artifact-header">
+          <div class="artifact-heading">
+            <span class="artifact-badge" aria-hidden="true">&lt;/&gt;</span>
+            <div class="artifact-title-group">
+              <span class="artifact-kind">HTML preview</span>
+              <strong class="artifact-title" id="artifact-title">index.html</strong>
+            </div>
+          </div>
+          <div class="artifact-actions">
+            <button class="artifact-action artifact-expand" id="artifact-expand" type="button" data-action="toggle-artifact-expand" aria-label="Full screen preview" aria-pressed="false" title="Full screen preview"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-expand"/></svg></button>
+            <button class="artifact-action" type="button" data-action="reload-artifact" aria-label="Reload preview" title="Reload preview"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-refresh"/></svg></button>
+            <button class="artifact-action" type="button" data-action="close-artifact" aria-label="Close preview" title="Close preview"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-cancel"/></svg></button>
+          </div>
+        </header>
+        <div class="artifact-body"><iframe id="artifact-frame" class="artifact-frame" sandbox="" title="HTML preview, scripts disabled"></iframe></div>
+      </aside>
     </main>
   </div>
 
