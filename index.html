@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141414">
+  <meta name="description" content="SLM 1.0 — a focused local chat workspace for small language models.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23141414'/%3E%3Ctext x='8' y='45' font-family='monospace' font-size='48' fill='%23ededed'%3ES%3C/text%3E%3C/svg%3E">
+  <title>SLM 1.0 · LFM 3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=slm-1.0.12">
+  <script type="module">
+    try {
+      window.pdfjsLib = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs");
+    } catch (_) {
+      window.__pdfJsUnavailable = true;
+    }
+  </script>
+  <script defer src="app.js?v=slm-1.0.12"></script>
+</head>
+<body>
+  <!-- Hugeicons free Stroke Rounded glyphs: SidebarLeft01 and Mic01. -->
+  <svg class="icon-library" fill="none" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="hugeicon-sidebar-left" viewBox="0 0 24 24">
+      <path d="M2 12C2 8.25027 2 6.3754 2.95491 5.06107C3.26331 4.6366 3.6366 4.26331 4.06107 3.95491C5.3754 3 7.25027 3 11 3H13C16.7497 3 18.6246 3 19.9389 3.95491C20.3634 4.26331 20.7367 4.6366 21.0451 5.06107C22 6.3754 22 8.25027 22 12C22 15.7497 22 17.6246 21.0451 18.9389C20.7367 19.3634 20.3634 19.7367 19.9389 20.0451C18.6246 21 16.7497 21 13 21H11C7.25027 21 5.3754 21 4.06107 20.0451C3.6366 19.7367 3.26331 19.3634 2.95491 18.9389C2 17.6246 2 15.7497 2 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M9.5 3.5L9.5 20.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M5 7C5 7 5.91421 7 6.5 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M5 11H6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M17 10L15.7735 11.0572C15.2578 11.5016 15 11.7239 15 12C15 12.2761 15.2578 12.4984 15.7735 12.9428L17 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-mic" viewBox="0 0 24 24">
+      <path d="M7 6.5C7 4.01472 9.01472 2 11.5 2C13.9853 2 16 4.01472 16 6.5V11.5C16 13.9853 13.9853 16 11.5 16C9.01472 16 7 13.9853 7 11.5V6.5Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M11.5 19H11.0828C7.57267 19 4.57706 16.4623 4 13M11.5 19H11.9172C15.4273 19 18.4229 16.4623 19 13M11.5 19V22" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-settings" viewBox="0 0 24 24">
+      <path d="M21.3175 7.14139L20.8239 6.28479C20.4506 5.63696 20.264 5.31305 19.9464 5.18388C19.6288 5.05472 19.2696 5.15664 18.5513 5.36048L17.3311 5.70418C16.8725 5.80994 16.3913 5.74994 15.9726 5.53479L15.6357 5.34042C15.2766 5.11043 15.0004 4.77133 14.8475 4.37274L14.5136 3.37536C14.294 2.71534 14.1842 2.38533 13.9228 2.19657C13.6615 2.00781 13.3143 2.00781 12.6199 2.00781H11.5051C10.8108 2.00781 10.4636 2.00781 10.2022 2.19657C9.94085 2.38533 9.83106 2.71534 9.61149 3.37536L9.27753 4.37274C9.12465 4.77133 8.84845 5.11043 8.48937 5.34042L8.15249 5.53479C7.73374 5.74994 7.25259 5.80994 6.79398 5.70418L5.57375 5.36048C4.85541 5.15664 4.49625 5.05472 4.17867 5.18388C3.86109 5.31305 3.67445 5.63696 3.30115 6.28479L2.80757 7.14139C2.45766 7.74864 2.2827 8.05227 2.31666 8.37549C2.35061 8.69871 2.58483 8.95918 3.05326 9.48012L4.0843 10.6328C4.3363 10.9518 4.51521 11.5078 4.51521 12.0077C4.51521 12.5078 4.33636 13.0636 4.08433 13.3827L3.05326 14.5354C2.58483 15.0564 2.35062 15.3168 2.31666 15.6401C2.2827 15.9633 2.45766 16.2669 2.80757 16.8741L3.30114 17.7307C3.67443 18.3785 3.86109 18.7025 4.17867 18.8316C4.49625 18.9608 4.85542 18.8589 5.57377 18.655L6.79394 18.3113C7.25263 18.2055 7.73387 18.2656 8.15267 18.4808L8.4895 18.6752C8.84851 18.9052 9.12464 19.2442 9.2775 19.6428L9.61149 20.6403C9.83106 21.3003 9.94085 21.6303 10.2022 21.8191C10.4636 22.0078 10.8108 22.0078 11.5051 22.0078H12.6199C13.3143 22.0078 13.6615 22.0078 13.9228 21.8191C14.1842 21.6303 14.294 21.3003 14.5136 20.6403L14.8476 19.6428C15.0004 19.2442 15.2765 18.9052 15.6356 18.6752L15.9724 18.4808C16.3912 18.2656 16.8724 18.2055 17.3311 18.3113L18.5513 18.655C19.2696 18.8589 19.6288 18.9608 19.9464 18.8316C20.264 18.7025 20.4506 18.3785 20.8239 17.7307L21.3175 16.8741C21.6674 16.2669 21.8423 15.9633 21.8084 15.6401C21.7744 15.3168 21.5402 15.0564 21.0718 14.5354L20.0407 13.3827C19.7887 13.0636 19.6098 12.5078 19.6098 12.0077C19.6098 11.5078 19.7888 10.9518 20.0407 10.6328L21.0718 9.48012C21.5402 8.95918 21.7744 8.69871 21.8084 8.37549C21.8423 8.05227 21.6674 7.74864 21.3175 7.14139Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M15.5195 12C15.5195 13.933 13.9525 15.5 12.0195 15.5C10.0865 15.5 8.51953 13.933 8.51953 12C8.51953 10.067 10.0865 8.5 12.0195 8.5C13.9525 8.5 15.5195 10.067 15.5195 12Z" stroke="currentColor" stroke-width="1.5"/>
+    </symbol>
+    <symbol id="hugeicon-copy" viewBox="0 0 24 24">
+      <path d="M7.5 14.5C7.5 11.2002 7.5 9.55025 8.52513 8.52513C9.55025 7.5 11.2002 7.5 14.5 7.5C17.7998 7.5 19.4497 7.5 20.4749 8.52513C21.5 9.55025 21.5 11.2002 21.5 14.5C21.5 17.7998 21.5 19.4497 20.4749 20.4749C19.4497 21.5 17.7998 21.5 14.5 21.5C11.2002 21.5 9.55025 21.5 8.52513 20.4749C7.5 19.4497 7.5 17.7998 7.5 14.5Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M7.5 16.5C6.10355 16.5 5.40533 16.5 4.84402 16.3036C3.83866 15.9518 3.0482 15.1613 2.69641 14.156C2.5 13.5947 2.5 12.8964 2.5 11.5V9.5C2.5 6.20017 2.5 4.55025 3.52513 3.52513C4.55025 2.5 6.20017 2.5 9.5 2.5H11.5C12.8964 2.5 13.5947 2.5 14.156 2.69641C15.1613 3.0482 15.9518 3.83866 16.3036 4.84402C16.5 5.40533 16.5 6.10355 16.5 7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-edit" viewBox="0 0 24 24">
+      <path d="M15.2141 5.98239L16.6158 4.58063C17.39 3.80646 18.6452 3.80646 19.4194 4.58063C20.1935 5.3548 20.1935 6.60998 19.4194 7.38415L18.0176 8.78591M15.2141 5.98239L6.98023 14.2163C5.93493 15.2616 5.41226 15.7842 5.05637 16.4211C4.70047 17.058 4.3424 18.5619 4 20C5.43809 19.6576 6.94199 19.2995 7.57889 18.9436C8.21579 18.5877 8.73844 18.0651 9.78375 17.0198L18.0176 8.78591M15.2141 5.98239L18.0176 8.78591" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M11 20H17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="hugeicon-refresh" viewBox="0 0 24 24">
+      <path d="M20.0092 2V5.13219C20.0092 5.42605 19.6418 5.55908 19.4537 5.33333C17.6226 3.2875 14.9617 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-arrow-up" viewBox="0 0 24 24">
+      <path d="M12 5.5V19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M18 11C18 11 13.5811 5.00001 12 5C10.4188 4.99999 6 11 6 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-arrow-down" viewBox="0 0 24 24">
+      <path d="M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-arrow-up-right" viewBox="0 0 24 24">
+      <path d="M9 6.65032C9 6.65032 15.9383 6.10759 16.9154 7.08463C17.8924 8.06167 17.3496 15 17.3496 15M16.5 7.5L6.5 17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-add" viewBox="0 0 24 24">
+      <path d="M12.001 5V19M19 12L5 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-cancel" viewBox="0 0 24 24">
+      <path d="M18 6L6.00081 17.9992M17.9992 18L6 6.00085" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-attachment" viewBox="0 0 24 24">
+      <path d="M5.82338 12L4.27922 10.4558C2.57359 8.75022 2.57359 5.98485 4.27922 4.27922C5.98485 2.57359 8.75022 2.57359 10.4558 4.27922L19.7208 13.5442C21.4264 15.2498 21.4264 18.0152 19.7208 19.7208C18.0152 21.4264 15.2498 21.4264 13.5442 19.7208L10.0698 16.2464C9.00379 15.1804 9.00379 13.4521 10.0698 12.386C11.1358 11.32 12.8642 11.32 13.9302 12.386L15.8604 14.3162" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-tick" viewBox="0 0 24 24">
+      <path d="M5 14.5C5 14.5 6.5 14.5 8.5 18C8.5 18 14.0588 8.83333 19 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-stop" viewBox="0 0 24 24">
+      <path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z" stroke="currentColor" stroke-width="1.5"/>
+    </symbol>
+    <symbol id="hugeicon-delete" viewBox="0 0 24 24">
+      <path d="M19.5 5.5L18.8803 15.5251C18.7219 18.0864 18.6428 19.3671 18.0008 20.2879C17.6833 20.7431 17.2747 21.1273 16.8007 21.416C15.8421 22 14.559 22 11.9927 22C9.42312 22 8.1383 22 7.17905 21.4149C6.7048 21.1257 6.296 20.7408 5.97868 20.2848C5.33688 19.3626 5.25945 18.0801 5.10461 15.5152L4.5 5.5M3 5.5H21M16.0557 5.5L15.3731 4.09173C14.9196 3.15626 14.6928 2.68852 14.3017 2.39681C14.215 2.3321 14.1231 2.27454 14.027 2.2247C13.5939 2 13.0741 2 12.0345 2C10.9688 2 10.436 2 9.99568 2.23412C9.8981 2.28601 9.80498 2.3459 9.71729 2.41317C9.32164 2.7167 9.10063 3.20155 8.65861 4.17126L8.05292 5.5M9.5 16.5L9.5 10.5M14.5 16.5L14.5 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="hugeicon-download" viewBox="0 0 24 24">
+      <path d="M2.99969 17.0002C2.99969 17.9302 2.99969 18.3952 3.10192 18.7767C3.37932 19.8119 4.18796 20.6206 5.22324 20.898C5.60474 21.0002 6.06972 21.0002 6.99969 21.0002L16.9997 21.0002C17.9297 21.0002 18.3947 21.0002 18.7762 20.898C19.8114 20.6206 20.6201 19.8119 20.8975 18.7767C20.9997 18.3952 20.9997 17.9302 20.9997 17.0002" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M16.4998 11.5002C16.4998 11.5002 13.1856 16.0002 11.9997 16.0002C10.8139 16.0002 7.49976 11.5002 7.49976 11.5002M11.9997 15.0002V3.00016" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-bookmark" viewBox="0 0 24 24">
+      <path d="M4 17.9808V9.70753C4 6.07416 4 4.25748 5.17157 3.12874C6.34315 2 8.22876 2 12 2C15.7712 2 17.6569 2 18.8284 3.12874C20 4.25748 20 6.07416 20 9.70753V17.9808C20 20.2867 20 21.4396 19.2272 21.8523C17.7305 22.6514 14.9232 19.9852 13.59 19.1824C12.8168 18.7168 12.4302 18.484 12 18.484C11.5698 18.484 11.1832 18.7168 10.41 19.1824C9.0768 19.9852 6.26947 22.6514 4.77285 21.8523C4 21.4396 4 20.2867 4 17.9808Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M4 7H20" stroke="currentColor" stroke-width="1.5"/>
+    </symbol>
+    <symbol id="hugeicon-pin" viewBox="0 0 24 24">
+      <path d="M12 16V21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M15 12L14.2424 8.21197C14.1539 7.76968 14.1097 7.54854 14.1515 7.34846C14.1856 7.18509 14.26 7.03286 14.3681 6.90564C14.5003 6.74983 14.7021 6.64897 15.1055 6.44726L15.3666 6.31672C15.4444 6.27779 15.4834 6.25832 15.5179 6.2374C15.7927 6.07104 15.9708 5.78281 15.9967 5.46264C16 5.42237 16 5.37885 16 5.2918C16 5.02079 16 4.88529 15.9869 4.77132C15.8806 3.84789 15.1521 3.1194 14.2287 3.01312C14.1147 3 13.9792 3 13.7082 3H10.2918C10.0208 3 9.88529 3 9.77133 3.01312C8.84789 3.1194 8.1194 3.84789 8.01312 4.77132C8 4.88529 8 5.02079 8 5.2918C8 5.37885 8 5.42237 8.00326 5.46264C8.02917 5.78281 8.20731 6.07104 8.48208 6.2374C8.51665 6.25832 8.55558 6.27779 8.63344 6.31672L8.89452 6.44726C9.29794 6.64897 9.49965 6.74983 9.63194 6.90564C9.73995 7.03286 9.81441 7.18509 9.84852 7.34846C9.89029 7.54854 9.84606 7.76968 9.75761 8.21197L9 12H8.66667C8.04669 12 7.73669 12 7.48236 12.0681C6.79218 12.2531 6.25308 12.7922 6.06815 13.4824C6 13.7367 6 14.0467 6 14.6667C6 14.9767 6 15.1317 6.03407 15.2588C6.12654 15.6039 6.39609 15.8735 6.74118 15.9659C6.86835 16 7.02334 16 7.33333 16H16.6667C16.9767 16 17.1317 16 17.2588 15.9659C17.6039 15.8735 17.8735 15.6039 17.9659 15.2588C18 15.1317 18 14.9767 18 14.6667C18 14.0467 18 13.7367 17.9319 13.4824C17.7469 12.7922 17.2078 12.2531 16.5176 12.0681C16.2633 12 15.9533 12 15.3333 12H15Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-models" viewBox="0 0 24 24">
+      <path d="M12 2.75 21 7.5v9L12 21.25 3 16.5v-9L12 2.75Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="m3.5 7.75 8.5 4.5 8.5-4.5M12 12.5v8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="hugeicon-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.5"/>
+      <path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="hugeicon-incognito" viewBox="0 0 24 24">
+      <path d="M10 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0Zm10 0a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M2 12h20m-7.5 4.341A3 3 0 0 0 12 15a3 3 0 0 0-2.5 1.341M3 12l1.662-6.297c.097-.367.145-.55.192-.681.681-1.896 2.91-2.621 4.519-1.47.11.079.252.2.535.444.162.14.243.21.318.267 1.056.8 2.492.8 3.548 0 .075-.057.156-.127.319-.267.282-.243.424-.365.534-.444 1.61-1.151 3.838-.426 4.52 1.47.046.13.095.314.191.68L21 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+  <div id="app-shell" class="app-shell">
+    <aside id="sidebar" class="sidebar" aria-label="Chat history">
+      <div class="sidebar-top">
+        <div class="sidebar-head-row">
+          <button class="sidebar-toggle" data-action="toggle-sidebar" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="hugeicon sidebar-symbol" viewBox="0 0 24 24"><use href="#hugeicon-sidebar-left"/></svg></button>
+          <div class="wordmark">SLM 1.0</div>
+          <button class="new-chat-button" data-action="new-chat"><svg class="hugeicon new-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-add"/></svg><span class="new-label">new</span></button>
+          <button class="icon-button mobile-close" data-action="close-mobile-sidebar" aria-label="Close menu"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-cancel"/></svg></button>
+        </div>
+        <label class="search-wrap" for="chat-search"><input id="chat-search" type="search" placeholder="search..." autocomplete="off"></label>
+      </div>
+      <div class="sidebar-scroll">
+        <section class="history-section" aria-labelledby="pinned-heading">
+          <div class="section-heading"><h2 id="pinned-heading">pinned</h2></div>
+          <div id="pinned-list" class="chat-list"></div>
+        </section>
+        <section class="history-section chats-section" aria-labelledby="chats-heading">
+          <div class="section-heading"><h2 id="chats-heading">chats</h2></div>
+          <div id="chat-list" class="chat-list"></div>
+        </section>
+      </div>
+      <div class="sidebar-bottom">
+        <button id="models-tab" class="workspace-tab model-launch-button" type="button" data-action="show-models-view" aria-pressed="false"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-models"/></svg><span>Models</span></button>
+        <button class="settings-bottom-button" data-action="open-settings" aria-label="Open model configuration" title="Model Config &amp; Diagnostics"><svg class="hugeicon" viewBox="0 0 24 24"><use href="#hugeicon-settings"/></svg><span>config</span></button>
+      </div>
+    </aside>
+
+    <main id="main-workspace" class="main-workspace">
+      <button id="sidebar-reveal" class="sidebar-reveal" data-action="toggle-sidebar" aria-label="Expand sidebar" title="Open chat list"><svg class="hugeicon sidebar-symbol" viewBox="0 0 24 24"><use href="#hugeicon-sidebar-left"/></svg></button>
+      <button id="temporary-chat-nav" class="temporary-chat-nav" type="button" data-action="toggle-temporary-chat" aria-label="Start temporary chat" aria-pressed="false" title="Start a chat that is not saved to history"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-incognito"/></svg></button>
+      <header class="mobile-header">
+        <button class="icon-button menu-button" data-action="open-mobile-sidebar" aria-label="Open menu"><svg class="hugeicon sidebar-symbol" viewBox="0 0 24 24"><use href="#hugeicon-sidebar-left"/></svg></button>
+        <div class="wordmark mobile-wordmark">SLM 1.0</div>
+        <button class="icon-button" data-action="open-settings" aria-label="Open settings"><svg class="hugeicon" viewBox="0 0 24 24"><use href="#hugeicon-settings"/></svg></button>
+      </header>
+      <section id="model-library" class="model-library hidden" aria-labelledby="model-library-title">
+        <header class="model-library-header">
+          <p class="library-eyebrow">SLM / LOCAL LIBRARY</p>
+          <div class="model-library-title-row"><div><h1 id="model-library-title">Models</h1><p>Browse, install, and remove local models.</p></div><button class="model-refresh-button" type="button" data-action="refresh-models" aria-label="Refresh installed models" title="Refresh installed models"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-refresh"/></svg><span>refresh</span></button></div>
+          <label class="model-search-wrap" for="model-search"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-search"/></svg><input id="model-search" type="search" placeholder="Search by model, company, or tag…" autocomplete="off"></label>
+          <p id="model-library-status" class="model-library-status" aria-live="polite">Connect Ollama to see installed models and manage downloads.</p>
+          <p id="model-library-hint" class="model-library-hint">Sizes are estimates for the selected quantization. Pulls and removals run on your local Ollama server.</p>
+        </header>
+        <div class="model-library-scroll"><div id="model-list" class="model-list"></div></div>
+      </section>
+      <div id="drop-overlay" class="drop-overlay" aria-hidden="true"><div><svg class="hugeicon drop-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-add"/></svg><strong>Drop PDFs or images</strong><small>Up to 6 files per message</small></div></div>
+      <div id="chat-scroll" class="chat-scroll" tabindex="0" aria-label="Conversation">
+        <section id="empty-state" class="empty-state">
+          <h1 id="greeting-title">Evening notes</h1>
+          <p id="empty-subtitle" class="empty-subtitle">A clear place to think with LFM 3.</p>
+          <div id="starter-prompts" class="starter-prompts"></div>
+        </section>
+        <div id="activity-indicator" class="activity-indicator hidden" aria-live="polite"><span class="thinking-dots">•••</span><span>thinking...</span></div>
+        <section id="message-list" class="message-list" aria-live="polite" aria-relevant="additions text"></section>
+      </div>
+      <button id="jump-bottom" class="jump-bottom hidden" data-action="jump-bottom"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-arrow-down"/></svg><span>bottom</span></button>
+      <p id="temporary-notice" class="temporary-notice hidden">Temporary chat · kept only in this tab until you leave</p>
+      <div class="composer-dock">
+        <div id="composer" class="composer" data-composer>
+          <div id="attachment-tray" class="attachment-tray hidden" aria-label="Attached files"></div>
+          <textarea id="message-input" rows="1" placeholder="Message LFM 3 or drop PDFs and images..." aria-label="Write a message"></textarea>
+          <div class="composer-actions">
+            <div class="composer-left">
+              <div class="attach-control">
+                <button id="attach-button" class="composer-icon-button" data-action="toggle-attach-menu" aria-label="Attach a PDF or image" aria-expanded="false" title="Attach files"><svg class="hugeicon attach-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-add"/></svg></button>
+                <div id="attach-menu" class="attach-menu hidden" role="menu">
+                  <button role="menuitem" data-action="upload-pdf">Upload PDF</button>
+                  <button role="menuitem" data-action="upload-image">Upload Image</button>
+                  <button role="menuitem" data-action="upload-any">Upload Any <span>(PDF / Image)</span></button>
+                </div>
+              </div>
+              <div class="mode-switch" role="group" aria-label="Response mode">
+                <button class="mode-pill active" data-mode="chat" aria-pressed="true" title="A conversational back-and-forth reply">Chat</button>
+                <button class="mode-pill" data-mode="notes" aria-pressed="false" title="Structured notes with headings and bullets">Notes</button>
+              </div>
+            </div>
+            <div class="composer-right">
+              <div id="model-picker" class="model-picker">
+                <button id="model-picker-trigger" class="model-trigger" type="button" data-action="toggle-model-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Choose model"><span id="model-picker-label">LFM 3</span><svg class="hugeicon model-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-arrow-down"/></svg></button>
+                <div id="model-menu" class="model-menu hidden" role="menu" aria-label="Choose a model">
+                  <p class="model-menu-heading">LOCAL MODELS</p>
+                  <div id="model-menu-options"></div>
+                </div>
+              </div>
+              <button id="voice-button" class="composer-icon-button voice-button" data-action="voice-input" aria-label="Voice input" title="Voice input unavailable"><svg class="hugeicon mic-symbol" viewBox="0 0 24 24"><use href="#hugeicon-mic"/></svg></button>
+              <button id="send-button" class="state-button" data-action="send" aria-label="Send message" title="Send (Enter)"><svg class="hugeicon state-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-arrow-up"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <p class="composer-hint">Enter to send <span>·</span> Shift + Enter for a new line <span>·</span> Local by default</p>
+      </div>
+      <input id="file-input" type="file" hidden multiple>
+    </main>
+  </div>
+
+  <div id="mobile-scrim" class="mobile-scrim hidden" data-action="close-mobile-sidebar"></div>
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog id="settings-dialog" class="app-dialog settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog" class="dialog-shell" id="settings-form">
+      <div class="dialog-header"><div><p class="dialog-eyebrow">SLM / local runtime</p><h2 id="settings-title">Model Config &amp; Diagnostics</h2></div><button type="button" class="icon-button" data-action="close-settings" aria-label="Close settings"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-cancel"/></svg></button></div>
+      <div class="dialog-content settings-content">
+        <section class="settings-section"><h3>Connection</h3>
+          <label class="field-label">Protocol<select id="setting-protocol"><option value="ollama">Ollama (/api/chat)</option><option value="openai">OpenAI-compatible (/v1)</option></select></label>
+          <div class="settings-grid" id="ollama-fields">
+            <label class="field-label">Ollama Base URL<input id="setting-ollama-url" type="url" spellcheck="false"></label>
+            <label class="field-label">Ollama Model Tag<input id="setting-ollama-tag" type="text" spellcheck="false"></label>
+          </div>
+          <div class="settings-grid" id="openai-fields">
+            <label class="field-label">API Base URL<input id="setting-api-url" type="url" spellcheck="false"></label>
+            <label class="field-label">API Model Tag<input id="setting-api-model-tag" type="text" spellcheck="false"></label>
+            <label class="field-label">API Key<input id="setting-api-key" type="password" autocomplete="off" placeholder="Optional"><span class="inline-field-action"><button type="button" class="text-action" data-action="reveal-api-key">Show</button></span></label>
+          </div>
+          <label class="check-label"><input id="setting-persist-key" type="checkbox"><span>Remember key in localStorage</span></label>
+          <div class="diagnostic-row"><button type="button" class="secondary-button" data-action="test-connection">Test connection</button><span id="diagnostics-result" class="diagnostics-result" aria-live="polite">Test your local connection.</span></div>
+        </section>
+        <section class="settings-section"><h3>Generation</h3>
+          <div class="settings-grid">
+            <label class="field-label">Temperature<input id="setting-temperature" type="number" min="0" max="2" step="0.1"></label>
+            <label class="field-label">Top-P<input id="setting-top-p" type="number" min="0" max="1" step="0.01"></label>
+          </div>
+        </section>
+        <section class="settings-section"><h3>Local data</h3><div class="data-actions"><button type="button" class="secondary-button" data-action="export-all">Export all chats (JSON)</button><button type="button" class="danger-button" data-action="clear-data">Clear local data</button></div></section>
+      </div>
+      <div class="dialog-footer"><span class="dialog-note">Choose a model in the composer.</span><button type="button" class="primary-button" data-action="save-settings">Save settings</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="preview-dialog" class="app-dialog preview-dialog" aria-labelledby="preview-title">
+    <div class="dialog-shell"><div class="dialog-header"><div><p class="dialog-eyebrow" id="preview-kind">attachment</p><h2 id="preview-title">Preview</h2></div><button class="icon-button" data-action="close-preview" aria-label="Close preview"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-cancel"/></svg></button></div><div id="preview-content" class="preview-content"></div></div>
+  </dialog>
+
+  <dialog id="lightbox-dialog" class="lightbox-dialog" aria-label="Image preview"><button class="lightbox-close" data-action="close-lightbox" aria-label="Close image preview"><svg class="hugeicon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hugeicon-cancel"/></svg></button><img id="lightbox-image" alt="Attached image preview"></dialog>
+</body>
+</html>
